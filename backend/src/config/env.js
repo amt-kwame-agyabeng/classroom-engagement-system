@@ -25,6 +25,10 @@ const config = {
     identity: {
         signingKeyId: process.env.DB_IDENTITY_SIGNING_KEY_ID,
         signingSecret: process.env.DB_IDENTITY_SIGNING_SECRET
+    },
+
+    email: {
+        encryptionKey: process.env.EMAIL_ENCRYPTION_KEY
     }
 };
 
@@ -49,6 +53,13 @@ if (
     !/^[0-9a-fA-F]{64}$/.test(config.identity.signingSecret)
 ) {
     throw new Error('DB_IDENTITY_SIGNING_SECRET must be exactly 64 hexadecimal characters');
+}
+
+if (
+    !config.email.encryptionKey ||
+    !/^[0-9a-fA-F]{64}$/.test(config.email.encryptionKey)
+) {
+    throw new Error('EMAIL_ENCRYPTION_KEY must be exactly 64 hexadecimal characters');
 }
 
 module.exports = config;

@@ -5,6 +5,11 @@ const {
 } = require('../controllers/universityController');
 
 const {
+    createInvitation,
+    acceptInvitation
+} = require('../controllers/lecturerInvitationController');
+
+const {
     submitRequest,
     getMyStatus,
     listRequests,
@@ -18,6 +23,11 @@ const validateRequest = require('../middleware/validateRequest');
 const {
     universityApplicationSchema
 } = require('../validators/universityValidators');
+
+const {
+    createLecturerInvitationSchema,
+    acceptLecturerInvitationSchema
+} = require('../validators/lecturerInvitationValidators');
 
 const {
     universityIdParamsSchema,
@@ -34,6 +44,23 @@ router.post(
     '/applications',
     validateRequest(universityApplicationSchema),
     submitApplication
+);
+
+// Create a lecturer invitation for a university
+router.post(
+    '/:universityId/lecturer-invitations',
+    requireAuth,
+    validateRequest(universityIdParamsSchema, 'params'),
+    validateRequest(createLecturerInvitationSchema),
+    createInvitation
+);
+
+// Accept a lecturer invitation
+router.post(
+    '/lecturer-invitations/accept',
+    requireAuth,
+    validateRequest(acceptLecturerInvitationSchema),
+    acceptInvitation
 );
 
 // Submit a student membership request

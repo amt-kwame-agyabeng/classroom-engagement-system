@@ -882,6 +882,178 @@ paths:
         '409':
           description: Application cannot be rejected in its current state.
 
+  /api/universities/{universityId}/lecturer-invitations:
+    post:
+      tags:
+        - Universities
+      summary: Create a lecturer invitation
+      description: |
+        Allows an authenticated University Admin to invite a lecturer
+        to join the specified university. The invitation expires after
+        seven days. The invitation record and encrypted email outbox
+        entry are created in the same database transaction.
+        The lecturer must register or sign in, verify their email,
+        and accept the invitation. No account is created automatically.
+        If a department is supplied, it becomes the lecturer's assigned
+        department when the invitation is accepted.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - staffId
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 255
+                  example: lecturer@example.com
+                staffId:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  example: LEC-001
+                departmentId:
+                  type: string
+                  format: uuid
+                  nullable: true
+                  description: Optional department UUID, not a department number.
+                  example: 4eb87d05-8b3c-44e2-9027-2025b84fb4f4
+      responses:
+        '201':
+          description: Lecturer invitation created and email queued successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Lecturer invitation created and email queued successfully.
+                  data:
+                    type: object
+                    properties:
+                      invitationId:
+                        type: string
+                        format: uuid
+                      recipientEmail:
+                        type: string
+                        format: email
+                      universityName:
+                        type: string
+                      expiresAt:
+                        type: string
+                        format: date-time
+                      emailQueued:
+                        type: boolean
+                        example: true
+        '400':
+          description: Invalid university ID, email, staff ID, or department ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+        '403':
+          description: University Admin authorization required.
+        '404':
+          description: University or department not found.
+        '409':
+          description: An active lecturer or pending invitation already exists.
+
+
+  /api/universities/lecturer-invitations/accept:
+    post:
+      tags:
+        - Universities
+      summary: Accept a lecturer invitation
+      description: |
+        Allows an authenticated user to accept a pending lecturer
+        invitation after registering or signing in and verifying
+        their email address. The invitation token must match the
+        authenticated user's verified email. Acceptance creates
+        the university affiliation and lecturer role atomically.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+                  pattern: '^[a-f0-9]{64}$'
+                  minLength: 64
+                  maxLength: 64
+                  description: Raw invitation token received in the invitation email.
+                  example: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      responses:
+        '200':
+          description: Lecturer invitation accepted successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Lecturer invitation accepted successfully.
+                  data:
+                    type: object
+                    properties:
+                      invitationId:
+                        $ref: '#/components/schemas/UUID'
+                      universityId:
+                        $ref: '#/components/schemas/UUID'
+                      universityName:
+                        type: string
+                      staffId:
+                        type: string
+                      departmentId:
+                        allOf:
+                          - $ref: '#/components/schemas/UUID'
+                        nullable: true
+                      acceptedAt:
+                        type: string
+                        format: date-time
+        '400':
+          description: Invalid invitation token format.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+        '403':
+          description: Account must be active and email verified, and the invitation email must match.
+        '404':
+          description: Invitation is invalid, expired, or unavailable.
+        '409':
+          description: Invitation cannot be accepted in its current state.
+
+
   /api/universities/{universityId}/membership-requests:
     post:
       tags:
