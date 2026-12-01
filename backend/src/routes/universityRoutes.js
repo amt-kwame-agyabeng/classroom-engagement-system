@@ -38,6 +38,9 @@ const {
 } = require('../validators/studentMembershipValidators');
 
 const router = express.Router();
+const facultyRoutes = require('./facultyRoutes');
+
+
 
 // Public university application submission
 router.post(
@@ -45,6 +48,9 @@ router.post(
     validateRequest(universityApplicationSchema),
     submitApplication
 );
+
+// Faculty management routes.
+router.use('/', facultyRoutes);
 
 // Create a lecturer invitation for a university
 router.post(
