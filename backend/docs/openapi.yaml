@@ -1300,6 +1300,407 @@ paths:
         '409':
           description: Request is not pending.
 
+
+
+  /api/universities/{universityId}/faculties:
+    post:
+      tags:
+        - Universities
+      summary: Create a faculty
+      description: Allows a University Admin to create a faculty within their university.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 200
+                  example: Faculty of Computing and Information Systems
+                code:
+                  type: string
+                  maxLength: 50
+                  nullable: true
+                  example: FCIS
+                description:
+                  type: string
+                  nullable: true
+                  example: Faculty responsible for computing and information systems programmes.
+      responses:
+        '201':
+          description: Faculty created successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Faculty created successfully.
+                  data:
+                    type: object
+                    properties:
+                      facultyId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid faculty details or university ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+        '403':
+          description: University Admin authorization required.
+        '404':
+          description: University not found.
+        '409':
+          description: A faculty with the same name or code already exists.
+        '500':
+          description: Unexpected server error.
+
+    get:
+      tags:
+        - Universities
+      summary: List university faculties
+      description: |
+        Retrieves faculties belonging to the specified university.
+        The University Admin can view both active and inactive faculties.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Faculties retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          $ref: '#/components/schemas/UUID'
+                        university_id:
+                          $ref: '#/components/schemas/UUID'
+                        name:
+                          type: string
+                          example: Faculty of Computing and Information Systems
+                        code:
+                          type: string
+                          nullable: true
+                          example: FCIS
+                        description:
+                          type: string
+                          nullable: true
+                        is_active:
+                          type: boolean
+                          example: true
+                        created_at:
+                          type: string
+                          format: date-time
+                        updated_at:
+                          type: string
+                          format: date-time
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '400':
+          description: Invalid university ID or pagination parameters.
+        '401':
+          description: Authentication required.
+        '403':
+          description: University Admin authorization required.
+        '404':
+          description: University not found.
+        '500':
+          description: Unexpected server error.
+
+  /api/universities/{universityId}/faculties/{facultyId}:
+    get:
+      tags:
+        - Universities
+      summary: Get a faculty
+      description: Retrieves a faculty belonging to the specified university.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: facultyId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Faculty retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        $ref: '#/components/schemas/UUID'
+                      university_id:
+                        $ref: '#/components/schemas/UUID'
+                      name:
+                        type: string
+                      code:
+                        type: string
+                        nullable: true
+                      description:
+                        type: string
+                        nullable: true
+                      is_active:
+                        type: boolean
+                      created_at:
+                        type: string
+                        format: date-time
+                      updated_at:
+                        type: string
+                        format: date-time
+        '400':
+          description: Invalid university or faculty ID.
+        '401':
+          description: Authentication required.
+        '403':
+          description: University Admin authorization required.
+        '404':
+          description: University or faculty not found.
+        '500':
+          description: Unexpected server error.
+
+    patch:
+      tags:
+        - Universities
+      summary: Update a faculty
+      description: |
+        Allows a University Admin to update a faculty's name,
+        code, or description. At least one field must be provided.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: facultyId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 200
+                  example: Faculty of Computing
+                code:
+                  type: string
+                  maxLength: 50
+                  nullable: true
+                  example: FC
+                description:
+                  type: string
+                  nullable: true
+                  example: Updated faculty description.
+      responses:
+        '200':
+          description: Faculty updated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Faculty updated successfully.
+                  data:
+                    type: object
+                    properties:
+                      facultyId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid faculty details or no update fields provided.
+        '401':
+          description: Authentication required.
+        '403':
+          description: University Admin authorization required.
+        '404':
+          description: University or faculty not found.
+        '409':
+          description: A faculty with the same name or code already exists.
+        '500':
+          description: Unexpected server error.
+
+  /api/universities/{universityId}/faculties/{facultyId}/deactivate:
+    patch:
+      tags:
+        - Universities
+      summary: Deactivate a faculty
+      description: |
+        Deactivates a faculty without deleting its records or history.
+        Deactivation is rejected while the faculty has active departments.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: facultyId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Faculty deactivated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Faculty deactivated successfully.
+                  data:
+                    type: object
+                    properties:
+                      facultyId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university or faculty ID.
+        '401':
+          description: Authentication required.
+        '403':
+          description: University Admin authorization required.
+        '404':
+          description: University or faculty not found.
+        '409':
+          description: Faculty has active departments or is already inactive.
+        '500':
+          description: Unexpected server error.
+
+  /api/universities/{universityId}/faculties/{facultyId}/reactivate:
+    patch:
+      tags:
+        - Universities
+      summary: Reactivate a faculty
+      description: Reactivates a previously deactivated faculty.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: facultyId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Faculty reactivated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Faculty reactivated successfully.
+                  data:
+                    type: object
+                    properties:
+                      facultyId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university or faculty ID.
+        '401':
+          description: Authentication required.
+        '403':
+          description: University Admin authorization required.
+        '404':
+          description: University or faculty not found.
+        '409':
+          description: Faculty is already active.
+        '500':
+          description: Unexpected server error.
+
   /api/platform-admins:
     post:
       tags:
