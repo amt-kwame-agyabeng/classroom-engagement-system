@@ -14,16 +14,19 @@ info:
 servers:
   - url: http://localhost:5000
     description: Local development server
-
 tags:
   - name: General
     description: API information and health checks
   - name: Authentication
     description: Registration, login, email verification and sessions
-  - name: Universities
-    description: University applications and student membership
   - name: Platform Administration
     description: Platform administrator operations
+  - name: Universities
+    description: University applications and student membership
+  - name: Department Administration
+    description: University Admin appointment and department assignment management
+  - name: Departments
+    description: Department management by assigned Department Admins
 
 components:
   securitySchemes:
@@ -76,33 +79,100 @@ components:
       type: string
       format: uuid
       example: 4eb87d05-8b3c-44e2-9027-2025b84fb4f4
+    
+    DepartmentAdminAppointment:
+      type: object
+      properties:
+        appointment_id:
+          $ref: '#/components/schemas/UUID'
+        university_id:
+          $ref: '#/components/schemas/UUID'
+        user_id:
+          $ref: '#/components/schemas/UUID'
+        full_name:
+          type: string
+          example: Sadia Usman
+        email:
+          type: string
+          format: email
+          example: sadia@example.com
+        account_status:
+          type: string
+          example: active
+        is_active:
+          type: boolean
+          example: true
+        appointed_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    DepartmentAdminAssignment:
+      type: object
+      properties:
+        assignment_id:
+          $ref: '#/components/schemas/UUID'
+        appointment_id:
+          $ref: '#/components/schemas/UUID'
+        department_id:
+          $ref: '#/components/schemas/UUID'
+        department_name:
+          type: string
+          example: Computer Science
+        department_code:
+          type: string
+          nullable: true
+          example: CS
+        department_is_active:
+          type: boolean
+          example: true
+        is_active:
+          type: boolean
+          example: true
+        assigned_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    Department:
+      type: object
+      properties:
+        department_id:
+          $ref: '#/components/schemas/UUID'
+        university_id:
+          $ref: '#/components/schemas/UUID'
+        faculty_id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+          example: Computer Science
+        code:
+          type: string
+          nullable: true
+          example: CS
+        description:
+          type: string
+          nullable: true
+          example: Department responsible for computer science education and research.
+        is_active:
+          type: boolean
+          example: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
 
 security: []
 
 paths:
-  /:
-    get:
-      tags:
-        - General
-      summary: Get API information
-      responses:
-        '200':
-          description: API information returned successfully.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  message:
-                    type: string
-                    example: Classroom Engagement and Feedback System API
-                  version:
-                    type: string
-                    example: 1.0.0
-
   /api/health:
     get:
       tags:
@@ -618,96 +688,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
-  /api/universities/applications:
-    post:
-      tags:
-        - Universities
-      summary: Submit a university application
-      description: Public endpoint for submitting a university registration application.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - institutionName
-                - representativeName
-                - representativeEmail
-                - proposedAdminName
-                - proposedAdminEmail
-              properties:
-                institutionName:
-                  type: string
-                  minLength: 2
-                  maxLength: 255
-                  example: Accra Technical University
-                website:
-                  type: string
-                  format: uri
-                  nullable: true
-                  example: https://atu.edu.gh
-                country:
-                  type: string
-                  minLength: 2
-                  maxLength: 100
-                  default: Ghana
-                  example: Ghana
-                representativeName:
-                  type: string
-                  minLength: 2
-                  maxLength: 150
-                  example: Jane Mensah
-                representativeEmail:
-                  type: string
-                  format: email
-                  maxLength: 255
-                  example: representative@example.com
-                proposedAdminName:
-                  type: string
-                  minLength: 2
-                  maxLength: 150
-                  example: John Doe
-                proposedAdminEmail:
-                  type: string
-                  format: email
-                  maxLength: 255
-                  example: admin@example.com
-      responses:
-        '201':
-          description: University application submitted successfully.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  message:
-                    type: string
-                    example: University application submitted successfully. It is pending review.
-                  data:
-                    type: object
-                    properties:
-                      requestId:
-                        $ref: '#/components/schemas/UUID'
-                      status:
-                        type: string
-                        example: pending
-        '400':
-          description: Invalid application details.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Application conflicts with existing data.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-
   /api/platform-admins/university-applications:
     get:
       tags:
@@ -881,6 +861,166 @@ paths:
           description: University application not found.
         '409':
           description: Application cannot be rejected in its current state.
+
+  /api/platform-admins:
+    post:
+      tags:
+        - Platform Administration
+      summary: Appoint a Platform Admin
+      description: Allows an existing Platform Admin to appoint another user as a Platform Admin.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - userId
+              properties:
+                userId:
+                  $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Platform Admin appointment completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          description: Invalid user ID.
+        '401':
+          description: Authentication required.
+        '403':
+          description: Platform Admin authorization required.
+        '404':
+          description: User not found.
+        '409':
+          description: User cannot be appointed or already has an active appointment.
+
+  /api/platform-admins/{assignmentId}:
+    delete:
+      tags:
+        - Platform Administration
+      summary: Revoke a Platform Admin appointment
+      description: Revokes an existing Platform Admin role assignment. The last active Platform Admin cannot be revoked.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          description: Platform Admin role assignment ID.
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Platform Admin appointment revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          description: Invalid assignment ID.
+        '401':
+          description: Authentication required.
+        '403':
+          description: Platform Admin authorization required.
+        '404':
+          description: Assignment not found.
+        '409':
+          description: The last active Platform Admin cannot be revoked or the assignment is already inactive.
+
+  /api/universities/applications:
+    post:
+      tags:
+        - Universities
+      summary: Submit a university application
+      description: Public endpoint for submitting a university registration application.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - institutionName
+                - representativeName
+                - representativeEmail
+                - proposedAdminName
+                - proposedAdminEmail
+              properties:
+                institutionName:
+                  type: string
+                  minLength: 2
+                  maxLength: 255
+                  example: Accra Technical University
+                website:
+                  type: string
+                  format: uri
+                  nullable: true
+                  example: https://atu.edu.gh
+                country:
+                  type: string
+                  minLength: 2
+                  maxLength: 100
+                  default: Ghana
+                  example: Ghana
+                representativeName:
+                  type: string
+                  minLength: 2
+                  maxLength: 150
+                  example: Jane Mensah
+                representativeEmail:
+                  type: string
+                  format: email
+                  maxLength: 255
+                  example: representative@example.com
+                proposedAdminName:
+                  type: string
+                  minLength: 2
+                  maxLength: 150
+                  example: John Doe
+                proposedAdminEmail:
+                  type: string
+                  format: email
+                  maxLength: 255
+                  example: admin@example.com
+      responses:
+        '201':
+          description: University application submitted successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: University application submitted successfully. It is pending review.
+                  data:
+                    type: object
+                    properties:
+                      requestId:
+                        $ref: '#/components/schemas/UUID'
+                      status:
+                        type: string
+                        example: pending
+        '400':
+          description: Invalid application details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Application conflicts with existing data.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/universities/{universityId}/lecturer-invitations:
     post:
@@ -1701,14 +1841,20 @@ paths:
         '500':
           description: Unexpected server error.
 
-  /api/platform-admins:
+  /api/universities/{universityId}/department-admins:
     post:
       tags:
-        - Platform Administration
-      summary: Appoint a Platform Admin
-      description: Allows an existing Platform Admin to appoint another user as a Platform Admin.
+        - Department Administration
+      summary: Appoint a Department Admin
+      description: Appoints an existing university user as a Department Admin. University Admin authorization is required.
       security:
         - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
       requestBody:
         required: true
         content:
@@ -1721,52 +1867,614 @@ paths:
                 userId:
                   $ref: '#/components/schemas/UUID'
       responses:
-        '200':
-          description: Platform Admin appointment completed.
+        '201':
+          description: Department Admin appointed successfully.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Department Admin appointed successfully.
+                  data:
+                    type: object
+                    properties:
+                      appointmentId:
+                        $ref: '#/components/schemas/UUID'
         '400':
-          description: Invalid user ID.
+          description: Invalid request or university/user ID.
         '401':
           description: Authentication required.
         '403':
-          description: Platform Admin authorization required.
+          description: University Admin authorization required.
         '404':
-          description: User not found.
+          description: University or target user not found.
         '409':
           description: User cannot be appointed or already has an active appointment.
-
-  /api/platform-admins/{assignmentId}:
-    delete:
+        '500':
+          description: Unexpected server error.
+    get:
       tags:
-        - Platform Administration
-      summary: Revoke a Platform Admin appointment
-      description: Revokes an existing Platform Admin role assignment. The last active Platform Admin cannot be revoked.
+        - Department Administration
+      summary: List Department Admin appointments
+      description: Returns active and revoked Department Admin appointments for a university. University Admin authorization is required.
       security:
         - bearerAuth: []
       parameters:
-        - name: assignmentId
+        - name: universityId
           in: path
           required: true
-          description: Platform Admin role assignment ID.
           schema:
             $ref: '#/components/schemas/UUID'
       responses:
         '200':
-          description: Platform Admin appointment revoked.
+          description: Department Admin appointments retrieved successfully.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DepartmentAdminAppointment'
         '400':
-          description: Invalid assignment ID.
+          description: Invalid university ID.
         '401':
           description: Authentication required.
         '403':
-          description: Platform Admin authorization required.
+          description: University Admin authorization required.
+        '500':
+          description: Unexpected server error.
+
+  /api/universities/{universityId}/department-admins/{appointmentId}/departments:
+    get:
+      tags:
+        - Department Administration
+      summary: List a Department Admin's department assignments
+      description: Returns active and revoked department assignments belonging to an appointment. University Admin authorization is required.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: appointmentId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Department assignments retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DepartmentAdminAssignment'
+        '400':
+          description: Invalid university or appointment ID.
+        '401':
+          description: Authentication required.
+        '403':
+          description: University Admin authorization required.
+        '404':
+          description: Department Admin appointment not found.
+        '500':
+          description: Unexpected server error.
+
+  /api/universities/{universityId}/department-admins/{appointmentId}/departments/{departmentId}:
+    post:
+      tags:
+        - Department Administration
+      summary: Assign a Department Admin to a department
+      description: Assigns an appointed Department Admin to an existing department. University Admin authorization is required.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: appointmentId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: departmentId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '201':
+          description: Department Admin assigned to department successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Department Admin assigned to department successfully.
+                  data:
+                    type: object
+                    properties:
+                      assignmentId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university, appointment, or department ID.
+        '401':
+          description: Authentication required.
+        '403':
+          description: University Admin authorization required.
+        '404':
+          description: Appointment or department not found.
+        '409':
+          description: Appointment is inactive or assignment already exists.
+        '500':
+          description: Unexpected server error.
+
+  /api/universities/{universityId}/department-admin-assignments/{assignmentId}:
+    delete:
+      tags:
+        - Department Administration
+      summary: Revoke a Department Admin department assignment
+      description: Revokes one department assignment without revoking the university-level appointment. The department must retain at least one active Department Admin. University Admin authorization is required.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: assignmentId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Department Admin department assignment revoked successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Department Admin department assignment revoked successfully.
+                  data:
+                    type: object
+                    properties:
+                      assignmentId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university or assignment ID.
+        '401':
+          description: Authentication required.
+        '403':
+          description: University Admin authorization required.
         '404':
           description: Assignment not found.
         '409':
-          description: The last active Platform Admin cannot be revoked or the assignment is already inactive.
+          description: Revocation would leave the active department without an active Department Admin.
+        '500':
+          description: Unexpected server error.
+
+  /api/universities/{universityId}/department-admins/{appointmentId}:
+    delete:
+      tags:
+        - Department Administration
+      summary: Revoke a Department Admin appointment
+      description: Revokes the university-level appointment and all its active department assignments in one transaction. The operation is rejected if an affected active department would have no other active Department Admin. University Admin authorization is required.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: appointmentId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Department Admin appointment revoked successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Department Admin appointment revoked successfully.
+                  data:
+                    type: object
+                    properties:
+                      appointmentId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university or appointment ID.
+        '401':
+          description: Authentication required.
+        '403':
+          description: University Admin authorization required.
+        '404':
+          description: Appointment not found.
+        '409':
+          description: Revocation would leave an affected active department without an active Department Admin.
+        '500':
+          description: Unexpected server error.
+
+  /api/universities/{universityId}/departments:
+    post:
+      tags:
+        - Departments
+      summary: Create a department
+      description: Creates a department under an active faculty. The creating Department Admin is automatically assigned to the new department.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - facultyId
+                - name
+              properties:
+                facultyId:
+                  $ref: '#/components/schemas/UUID'
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 200
+                  example: Computer Science
+                code:
+                  type: string
+                  nullable: true
+                  maxLength: 50
+                  example: CS
+                description:
+                  type: string
+                  nullable: true
+                  example: Department responsible for computer science education and research.
+      responses:
+        '201':
+          description: Department created successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Department created successfully.
+                  data:
+                    type: object
+                    properties:
+                      departmentId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid request, university ID, or faculty ID.
+        '401':
+          description: Authentication required.
+        '403':
+          description: Active Department Admin authorization required.
+        '404':
+          description: University or faculty not found.
+        '409':
+          description: Department code or name conflicts with an existing record.
+        '500':
+          description: Unexpected server error.
+    get:
+      tags:
+        - Departments
+      summary: List assigned departments
+      description: Returns departments to which the authenticated Department Admin has an active assignment. Supports pagination.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Assigned departments retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Department'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '400':
+          description: Invalid university ID or pagination values.
+        '401':
+          description: Authentication required.
+        '403':
+          description: Active Department Admin authorization required.
+        '500':
+          description: Unexpected server error.
+
+  /api/universities/{universityId}/departments/{departmentId}:
+    get:
+      tags:
+        - Departments
+      summary: Get an assigned department
+      description: Retrieves a department only if the authenticated Department Admin has an active assignment to it.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: departmentId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Department retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Department'
+        '400':
+          description: Invalid university or department ID.
+        '401':
+          description: Authentication required.
+        '403':
+          description: Active Department Admin authorization required.
+        '404':
+          description: Department not found or the Department Admin is not assigned to it.
+        '500':
+          description: Unexpected server error.
+    patch:
+      tags:
+        - Departments
+      summary: Update a department
+      description: Updates the name, code, or description of a department managed by the authenticated Department Admin. At least one field must be supplied.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: departmentId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 200
+                  example: Computer Science
+                code:
+                  type: string
+                  nullable: true
+                  maxLength: 50
+                  example: CS
+                description:
+                  type: string
+                  nullable: true
+                  example: Department responsible for computing research.
+      responses:
+        '200':
+          description: Department updated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Department updated successfully.
+                  data:
+                    type: object
+                    properties:
+                      departmentId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid request or university/department ID.
+        '401':
+          description: Authentication required.
+        '403':
+          description: Active Department Admin authorization required.
+        '404':
+          description: Department not found or the Department Admin is not assigned to it.
+        '409':
+          description: Department name or code conflicts with an existing record.
+        '500':
+          description: Unexpected server error.
+
+  /api/universities/{universityId}/departments/{departmentId}/deactivate:
+    patch:
+      tags:
+        - Departments
+      summary: Deactivate a department
+      description: Soft-deactivates a department. Deactivation is rejected while the department has active programmes or directly assigned active courses. Existing records and assignments are retained.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: departmentId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Department deactivated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Department deactivated successfully.
+                  data:
+                    type: object
+                    properties:
+                      departmentId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university or department ID.
+        '401':
+          description: Authentication required.
+        '403':
+          description: Active Department Admin authorization required.
+        '404':
+          description: Department not found or the Department Admin is not assigned to it.
+        '409':
+          description: Department has active programmes or directly assigned active courses, or is already inactive.
+        '500':
+          description: Unexpected server error.
+
+  /api/universities/{universityId}/departments/{departmentId}/reactivate:
+    patch:
+      tags:
+        - Departments
+      summary: Reactivate a department
+      description: Reactivates a previously deactivated department. Its faculty must be active, and the authenticated Department Admin must have an active assignment.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: departmentId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Department reactivated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Department reactivated successfully.
+                  data:
+                    type: object
+                    properties:
+                      departmentId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university or department ID.
+        '401':
+          description: Authentication required.
+        '403':
+          description: Active Department Admin authorization required.
+        '404':
+          description: Department or its faculty not found.
+        '409':
+          description: Department is already active or its faculty is inactive.
+        '500':
+          description: Unexpected server error.
