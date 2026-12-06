@@ -39,6 +39,8 @@ const {
 
 const router = express.Router();
 const facultyRoutes = require('./facultyRoutes');
+const departmentAdminRoutes = require('./departmentAdminRoutes');
+const departmentRoutes = require('./departmentRoutes');
 
 
 
@@ -51,6 +53,10 @@ router.post(
 
 // Faculty management routes.
 router.use('/', facultyRoutes);
+// Department Admin management routes.
+router.use('/', departmentAdminRoutes);
+// Department management routes.
+router.use('/', departmentRoutes);
 
 // Create a lecturer invitation for a university
 router.post(
