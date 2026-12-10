@@ -27,6 +27,8 @@ tags:
     description: University Admin appointment and department assignment management
   - name: Departments
     description: Department management by assigned Department Admins
+  - name: Academic Programmes
+    description: Academic programme management by assigned Department Admins
 
 components:
   securitySchemes:
@@ -169,7 +171,53 @@ components:
         updated_at:
           type: string
           format: date-time
-
+    AcademicProgramme:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        university_id:
+          $ref: '#/components/schemas/UUID'
+        department_id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+          minLength: 2
+          maxLength: 255
+          example: Bachelor of Science in Information Technology
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: BScIT
+        award_type:
+          type: string
+          nullable: true
+          maxLength: 100
+          example: Bachelor's Degree
+        duration_years:
+          type: number
+          nullable: true
+          minimum: 0
+          exclusiveMinimum: true
+          example: 4
+        description:
+          type: string
+          nullable: true
+          example: Programme covering information technology and management.
+        status:
+          type: string
+          enum:
+            - active
+            - inactive
+            - archived
+          example: active
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
 security: []
 
 paths:
@@ -2478,3 +2526,523 @@ paths:
           description: Department is already active or its faculty is inactive.
         '500':
           description: Unexpected server error.
+
+
+  /api/universities/{universityId}/programmes:
+    post:
+      tags:
+        - Academic Programmes
+      summary: Create an academic programme
+      description: Creates an academic programme under an active department managed by the authenticated Department Admin. Programme codes must be unique within the university, regardless of letter case.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - departmentId
+                - name
+                - code
+              properties:
+                departmentId:
+                  $ref: '#/components/schemas/UUID'
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 255
+                  example: Bachelor of Science in Information Technology
+                code:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+                  example: BScIT
+                awardType:
+                  type: string
+                  nullable: true
+                  maxLength: 100
+                  example: Bachelor's Degree
+                durationYears:
+                  type: number
+                  nullable: true
+                  minimum: 0
+                  exclusiveMinimum: true
+                  example: 4
+                description:
+                  type: string
+                  nullable: true
+                  example: Programme covering information technology and management.
+      responses:
+        '201':
+          description: Academic programme created successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic programme created successfully.
+                  data:
+                    type: object
+                    properties:
+                      programmeId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university ID or programme details.
+        '401':
+          description: Authentication required.
+        '403':
+          description: Department Admin authorization required, or the authenticated Department Admin is not assigned to the department.
+        '404':
+          description: Department not found.
+        '409':
+          description: Programme code already exists within the university, or the department is inactive.
+        '500':
+          description: Unexpected server error.
+
+    get:
+      tags:
+        - Academic Programmes
+      summary: List academic programmes
+      description: Returns academic programmes belonging to departments assigned to the authenticated Department Admin. Results are ordered by creation date, newest first.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: departmentId
+          in: query
+          required: false
+          description: Filter programmes by department. The Department Admin must be assigned to this department.
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: status
+          in: query
+          required: false
+          description: Filter programmes by status.
+          schema:
+            type: string
+            enum:
+              - active
+              - inactive
+              - archived
+      responses:
+        '200':
+          description: Academic programmes retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AcademicProgramme'
+        '400':
+          description: Invalid university ID, department ID or programme status.
+        '401':
+          description: Authentication required.
+        '403':
+          description: University access denied or the Department Admin is not assigned to the requested department.
+        '500':
+          description: Unexpected server error.
+
+  /api/universities/{universityId}/programmes/{programmeId}:
+    get:
+      tags:
+        - Academic Programmes
+      summary: Get an academic programme
+      description: Retrieves a single academic programme managed by the authenticated Department Admin.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: programmeId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Academic programme retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AcademicProgramme'
+        '400':
+          description: Invalid university or programme ID.
+        '401':
+          description: Authentication required.
+        '403':
+          description: University access denied or Department Admin access denied.
+        '404':
+          description: Academic programme not found or not accessible.
+        '500':
+          description: Unexpected server error.
+
+    patch:
+      tags:
+        - Academic Programmes
+      summary: Update an academic programme
+      description: Updates the supplied fields of an academic programme managed by the authenticated Department Admin. At least one field must be provided. Null values are treated as unchanged by the update service.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: programmeId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 255
+                  example: Bachelor of Science in Cybersecurity
+                code:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+                  example: BScCyber
+                awardType:
+                  type: string
+                  nullable: true
+                  maxLength: 100
+                  example: Bachelor's Degree
+                durationYears:
+                  type: number
+                  nullable: true
+                  minimum: 0
+                  exclusiveMinimum: true
+                  example: 4
+                description:
+                  type: string
+                  nullable: true
+                  example: Programme focused on cybersecurity principles and practice.
+      responses:
+        '200':
+          description: Academic programme updated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic programme updated successfully.
+                  data:
+                    type: object
+                    properties:
+                      programmeId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university or programme ID, or invalid update fields.
+        '401':
+          description: Authentication required.
+        '403':
+          description: University access denied or Department Admin access denied.
+        '404':
+          description: Academic programme not found.
+        '409':
+          description: Programme code already exists within the university.
+        '500':
+          description: Unexpected server error.
+  /api/universities/{universityId}/programmes/{programmeId}/deactivate:
+    patch:
+      tags:
+        - Academic Programmes
+      summary: Deactivate an academic programme
+      description: |
+        Deactivates an academic programme managed by a Department Admin
+        assigned to its department.
+
+        Deactivation retains the programme's enrolments and curriculum.
+        Repeated deactivation of an already inactive programme is allowed.
+        Archived programmes cannot be deactivated.
+      operationId: deactivateAcademicProgramme
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          description: University ID
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: programmeId
+          in: path
+          required: true
+          description: Academic programme ID
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Programme deactivated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic programme deactivated successfully
+                  data:
+                    type: object
+                    properties:
+                      programmeId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university or programme ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not an assigned Department Admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Programme not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Archived programme cannot be deactivated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/universities/{universityId}/programmes/{programmeId}/reactivate:
+    patch:
+      tags:
+        - Academic Programmes
+      summary: Reactivate an academic programme
+      description: |
+        Reactivates an inactive academic programme managed by a Department
+        Admin assigned to its department.
+
+        The programme's department must be active. Repeated reactivation
+        of an already active programme is allowed. Archived programmes
+        cannot be reactivated.
+      operationId: reactivateAcademicProgramme
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          description: University ID
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: programmeId
+          in: path
+          required: true
+          description: Academic programme ID
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Programme reactivated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic programme reactivated successfully
+                  data:
+                    type: object
+                    properties:
+                      programmeId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university or programme ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not an assigned Department Admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Programme or department not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Programme is archived or its department is inactive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/universities/{universityId}/programmes/{programmeId}/archive:
+    patch:
+      tags:
+        - Academic Programmes
+      summary: Archive an academic programme
+      description: |
+        Archives an academic programme managed by a Department Admin
+        assigned to its department.
+
+        Archiving is allowed only when the programme has no active or
+        suspended programme enrolments. Withdrawn and completed enrolment
+        history does not prevent archiving.
+
+        Archiving retains existing enrolment history and curriculum.
+        Repeated archiving of an already archived programme is allowed.
+      operationId: archiveAcademicProgramme
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          description: University ID
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: programmeId
+          in: path
+          required: true
+          description: Academic programme ID
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Programme archived successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic programme archived successfully
+                  data:
+                    type: object
+                    properties:
+                      programmeId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university or programme ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not an assigned Department Admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Programme not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Programme has active or suspended enrolments and cannot be archived
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'

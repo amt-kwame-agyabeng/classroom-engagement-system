@@ -41,7 +41,8 @@ const router = express.Router();
 const facultyRoutes = require('./facultyRoutes');
 const departmentAdminRoutes = require('./departmentAdminRoutes');
 const departmentRoutes = require('./departmentRoutes');
-
+const programmeEnrollmentRoutes = require('./programmeEnrollmentRoutes');
+const programmeRoutes = require('./programmeRoutes');
 
 
 // Public university application submission
@@ -57,6 +58,10 @@ router.use('/', facultyRoutes);
 router.use('/', departmentAdminRoutes);
 // Department management routes.
 router.use('/', departmentRoutes);
+// Academic programme management routes.
+router.use('/', programmeRoutes);
+// Programme enrolment management routes.
+router.use('/', programmeEnrollmentRoutes);
 
 // Create a lecturer invitation for a university
 router.post(
