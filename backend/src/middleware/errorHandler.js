@@ -4,6 +4,7 @@ const PG_ERROR_STATUS_CODES = {
     'P0002': 404, // Requested resource not found
     '23514': 409, // Business rule / state violation
     '23505': 409  // Unique constraint violation
+    
 };
 
 const errorHandler = (err, req, res, next) => {
