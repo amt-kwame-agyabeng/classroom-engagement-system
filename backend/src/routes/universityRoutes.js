@@ -43,6 +43,7 @@ const departmentAdminRoutes = require('./departmentAdminRoutes');
 const departmentRoutes = require('./departmentRoutes');
 const programmeEnrollmentRoutes = require('./programmeEnrollmentRoutes');
 const programmeRoutes = require('./programmeRoutes');
+const curriculumVersionRoutes = require('./curriculumVersionRoutes');
 
 
 // Public university application submission
@@ -62,6 +63,8 @@ router.use('/', departmentRoutes);
 router.use('/', programmeRoutes);
 // Programme enrolment management routes.
 router.use('/', programmeEnrollmentRoutes);
+// Curriculum version management routes.
+router.use('/', curriculumVersionRoutes);
 
 // Create a lecturer invitation for a university
 router.post(

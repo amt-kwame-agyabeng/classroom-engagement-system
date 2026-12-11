@@ -29,6 +29,10 @@ tags:
     description: Department management by assigned Department Admins
   - name: Academic Programmes
     description: Academic programme management by assigned Department Admins
+  - name: Programme Enrolments
+    description: Programme enrolment management by University Admins
+  - name: Curriculum Versions
+    description: Curriculum version management by assigned Department Admins
 
 components:
   securitySchemes:
@@ -81,7 +85,7 @@ components:
       type: string
       format: uuid
       example: 4eb87d05-8b3c-44e2-9027-2025b84fb4f4
-    
+
     DepartmentAdminAppointment:
       type: object
       properties:
@@ -218,6 +222,66 @@ components:
         updated_at:
           type: string
           format: date-time
+
+    ProgrammeEnrollment:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        university_id:
+          $ref: '#/components/schemas/UUID'
+        student_user_id:
+          $ref: '#/components/schemas/UUID'
+        programme_id:
+          $ref: '#/components/schemas/UUID'
+        curriculum_version_id:
+          $ref: '#/components/schemas/UUID'
+        status:
+          type: string
+          enum:
+            - active
+            - suspended
+            - withdrawn
+            - completed
+          example: active
+        enrolled_at:
+          type: string
+          format: date-time
+        created_by:
+          $ref: '#/components/schemas/UUID'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ProgrammeEnrollmentCurriculumHistory:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        programme_id:
+          $ref: '#/components/schemas/UUID'
+        programme_enrollment_id:
+          $ref: '#/components/schemas/UUID'
+        previous_curriculum_version_id:
+          $ref: '#/components/schemas/UUID'
+        new_curriculum_version_id:
+          $ref: '#/components/schemas/UUID'
+        change_type:
+          type: string
+          example: curriculum_change
+        change_reason:
+          type: string
+          nullable: true
+          example: Student transferred to the revised curriculum.
+        changed_by:
+          $ref: '#/components/schemas/UUID'
+        created_at:
+          type: string
+          format: date-time
+
 security: []
 
 paths:
@@ -3036,6 +3100,719 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: Programme has active or suspended enrolments and cannot be archived
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/universities/{universityId}/programmes/{programmeId}/curriculum-versions:
+    post:
+      tags:
+        - Curriculum Versions
+      summary: Create a curriculum version
+      description: Creates a curriculum version for a programme. Requires an assigned Department Admin.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: universityId
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - in: path
+          name: programmeId
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - versionLabel
+                - effectiveFrom
+              properties:
+                versionLabel:
+                  type: string
+                  maxLength: 50
+                description:
+                  type: string
+                  nullable: true
+                effectiveFrom:
+                  type: string
+                  format: date
+                effectiveTo:
+                  type: string
+                  format: date
+                  nullable: true
+      responses:
+        '201':
+          description: Curriculum version created
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+        '403':
+          description: Not authorised
+        '404':
+          description: Programme or department not found
+        '409':
+          description: Conflict
+        '500':
+          description: Internal server error
+
+    get:
+      tags:
+        - Curriculum Versions
+      summary: List curriculum versions
+      description: Lists current and historical curriculum versions for a programme.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: universityId
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - in: path
+          name: programmeId
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Curriculum versions retrieved
+        '401':
+          description: Authentication required
+        '403':
+          description: Not authorised
+        '404':
+          description: Programme not found
+        '500':
+          description: Internal server error
+
+  /api/universities/{universityId}/programmes/{programmeId}/curriculum-versions/{curriculumVersionId}:
+    get:
+      tags:
+        - Curriculum Versions
+      summary: Get a curriculum version
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: universityId
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - in: path
+          name: programmeId
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - in: path
+          name: curriculumVersionId
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Curriculum version retrieved
+        '401':
+          description: Authentication required
+        '403':
+          description: Not authorised
+        '404':
+          description: Curriculum version not found
+        '500':
+          description: Internal server error
+
+    patch:
+      tags:
+        - Curriculum Versions
+      summary: Update a curriculum version
+      description: Updates a version's label, description, and effective dates. A referenced version's label cannot be changed.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: universityId
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - in: path
+          name: programmeId
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - in: path
+          name: curriculumVersionId
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - versionLabel
+                - description
+                - effectiveFrom
+                - effectiveTo
+              properties:
+                versionLabel:
+                  type: string
+                  maxLength: 50
+                description:
+                  type: string
+                  nullable: true
+                effectiveFrom:
+                  type: string
+                  format: date
+                effectiveTo:
+                  type: string
+                  format: date
+                  nullable: true
+      responses:
+        '200':
+          description: Curriculum version updated
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+        '403':
+          description: Not authorised
+        '404':
+          description: Curriculum version not found
+        '409':
+          description: Conflict
+        '500':
+          description: Internal server error
+
+  /api/universities/{universityId}/programmes/{programmeId}/curriculum-versions/{curriculumVersionId}/set-current:
+    patch:
+      tags:
+        - Curriculum Versions
+      summary: Set the current curriculum version
+      description: Makes the selected version current for its programme. Existing student enrolments are not changed.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: universityId
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - in: path
+          name: programmeId
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - in: path
+          name: curriculumVersionId
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Current curriculum version updated
+        '401':
+          description: Authentication required
+        '403':
+          description: Not authorised
+        '404':
+          description: Curriculum version not found
+        '409':
+          description: Conflict
+        '500':
+          description: Internal server error
+
+  /api/universities/{universityId}/programme-enrollments:
+    post:
+      tags:
+        - Programme Enrolments
+      summary: Create a programme enrolment
+      description: |
+        Enrols an eligible student in an active academic programme.
+        The student must have active university membership and an active
+        student role. The selected curriculum version must belong to
+        the selected programme. Only University Admins may perform this action.
+      operationId: createProgrammeEnrollment
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          description: University ID
+          schema:
+            $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - studentUserId
+                - programmeId
+                - curriculumVersionId
+              properties:
+                studentUserId:
+                  $ref: '#/components/schemas/UUID'
+                programmeId:
+                  $ref: '#/components/schemas/UUID'
+                curriculumVersionId:
+                  $ref: '#/components/schemas/UUID'
+      responses:
+        '201':
+          description: Programme enrolment created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Programme enrolment created successfully.
+                  data:
+                    type: object
+                    properties:
+                      enrollmentId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid request data or identifiers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not an authorised University Admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Student, programme, or curriculum version not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Student is not eligible or already has a current programme enrolment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      tags:
+        - Programme Enrolments
+      summary: List programme enrolments
+      description: Lists programme enrolments for a university. University Admin access is required.
+      operationId: listProgrammeEnrollments
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          description: University ID
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: status
+          in: query
+          required: false
+          description: Filter enrolments by status
+          schema:
+            type: string
+            enum:
+              - active
+              - suspended
+              - withdrawn
+              - completed
+      responses:
+        '200':
+          description: Programme enrolments retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProgrammeEnrollment'
+        '400':
+          description: Invalid university ID or status filter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not an authorised University Admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/universities/{universityId}/programme-enrollments/{enrollmentId}:
+    get:
+      tags:
+        - Programme Enrolments
+      summary: Retrieve a programme enrolment
+      operationId: getProgrammeEnrollment
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          description: University ID
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: enrollmentId
+          in: path
+          required: true
+          description: Programme enrolment ID
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Programme enrolment retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ProgrammeEnrollment'
+        '400':
+          description: Invalid university or enrolment ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not an authorised University Admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Programme enrolment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/universities/{universityId}/programme-enrollments/{enrollmentId}/status:
+    patch:
+      tags:
+        - Programme Enrolments
+      summary: Update programme enrolment status
+      description: |
+        Updates an enrolment's status. Withdrawn and completed enrolments
+        are terminal and cannot be reactivated or changed.
+      operationId: updateProgrammeEnrollmentStatus
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          description: University ID
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: enrollmentId
+          in: path
+          required: true
+          description: Programme enrolment ID
+          schema:
+            $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - active
+                    - suspended
+                    - withdrawn
+                    - completed
+                reason:
+                  type: string
+                  nullable: true
+                  example: Student has completed the programme.
+      responses:
+        '200':
+          description: Programme enrolment status updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Programme enrolment status updated successfully.
+                  data:
+                    type: object
+                    properties:
+                      enrollmentId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid request data or identifiers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not an authorised University Admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Programme enrolment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Enrolment status transition is not permitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/universities/{universityId}/programme-enrollments/{enrollmentId}/curriculum:
+    patch:
+      tags:
+        - Programme Enrolments
+      summary: Change an enrolment's curriculum version
+      description: |
+        Changes the curriculum version assigned to an active or suspended
+        programme enrolment. The new curriculum version must belong to
+        the same programme. The change is recorded in curriculum history.
+      operationId: changeProgrammeEnrollmentCurriculum
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          description: University ID
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: enrollmentId
+          in: path
+          required: true
+          description: Programme enrolment ID
+          schema:
+            $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - curriculumVersionId
+              properties:
+                curriculumVersionId:
+                  $ref: '#/components/schemas/UUID'
+                reason:
+                  type: string
+                  nullable: true
+                  example: Student approved for the revised curriculum.
+      responses:
+        '200':
+          description: Programme enrolment curriculum updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Programme enrolment curriculum updated successfully.
+                  data:
+                    type: object
+                    properties:
+                      enrollmentId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid request data or identifiers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not an authorised University Admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Programme enrolment or curriculum version not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Curriculum change is not permitted for this enrolment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/universities/{universityId}/programme-enrollments/{enrollmentId}/curriculum-history:
+    get:
+      tags:
+        - Programme Enrolments
+      summary: Retrieve programme enrolment curriculum history
+      description: Retrieves the recorded curriculum changes for an enrolment.
+      operationId: getProgrammeEnrollmentCurriculumHistory
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          description: University ID
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: enrollmentId
+          in: path
+          required: true
+          description: Programme enrolment ID
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Programme enrolment curriculum history retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProgrammeEnrollmentCurriculumHistory'
+        '400':
+          description: Invalid university or enrolment ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not an authorised University Admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Programme enrolment not found
           content:
             application/json:
               schema:
