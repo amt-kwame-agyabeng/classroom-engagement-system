@@ -11,3 +11,6 @@ dist/
 # Local development artifacts
 /.venv-sql-check/
 backend/src/config/env.js.backup
+
+# SQL migration drafts (keep local, do not push)
+database/drafts/*
