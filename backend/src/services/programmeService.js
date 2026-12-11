@@ -160,6 +160,7 @@ const deactivateAcademicProgramme = async (
     );
 };
 
+
 // Reactivate an academic programme.
 const reactivateAcademicProgramme = async (
     userId,
@@ -169,20 +170,32 @@ const reactivateAcademicProgramme = async (
     return withIdentityContext(
         { userId, universityId },
         async (client) => {
-            const result = await client.query(
-                `SELECT app_private.reactivate_academic_programme(
-                    $1::uuid,
-                    $2::uuid
-                ) AS programme_id`,
-                [universityId, programmeId]
-            );
+            try {
+                const result = await client.query(
+                    `SELECT app_private.reactivate_academic_programme(
+                        $1::uuid,
+                        $2::uuid
+                    ) AS programme_id`,
+                    [universityId, programmeId]
+                );
 
-            return {
-                programmeId: result.rows[0].programme_id
-            };
+                return {
+                    programmeId: result.rows[0].programme_id
+                };
+            } catch (err) {
+                if (
+                    err.code === 'P0001' &&
+                    err.message === 'Archived programmes cannot be reactivated'
+                ) {
+                    err.statusCode = 409;
+                }
+
+                throw err;
+            }
         }
     );
 };
+
 
 // Archive an academic programme.
 const archiveAcademicProgramme = async (
