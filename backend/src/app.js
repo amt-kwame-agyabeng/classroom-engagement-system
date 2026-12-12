@@ -9,6 +9,9 @@ const errorHandler = require('./middleware/errorHandler');
 const authRoutes = require('./routes/authRoutes');
 const universityRoutes = require('./routes/universityRoutes');
 const platformAdminRoutes = require('./routes/platformAdminRoutes');
+const academicCourseRoutes = require('./routes/academicCourseRoutes');
+const academicSemesterRoutes = require('./routes/academicSemesterRoutes');
+const programmeCourseRoutes = require('./routes/programmeCourseRoutes');
 const requireAuth = require('./middleware/requireAuth');
 const withIdentityContext = require('./utils/withIdentityContext');
 
@@ -29,6 +32,9 @@ app.use(
 app.use('/api/auth', authRoutes);
 app.use('/api/universities', universityRoutes);
 app.use('/api/platform-admins', platformAdminRoutes);
+app.use('/api/academic-courses', academicCourseRoutes);
+app.use('/api/academic-semesters', academicSemesterRoutes);
+app.use('/api', programmeCourseRoutes);
 
 // Welcome endpoint
 app.get('/', (req, res) => {
