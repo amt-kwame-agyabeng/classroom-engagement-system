@@ -33,6 +33,12 @@ tags:
     description: Programme enrolment management by University Admins
   - name: Curriculum Versions
     description: Curriculum version management by assigned Department Admins
+  - name: Academic Courses
+    description: University-wide academic course catalogue management
+  - name: Academic Semesters
+    description: Reusable academic semester definitions for a university
+  - name: Programme Courses
+    description: Course assignments within programme curriculum versions
 
 components:
   securitySchemes:
@@ -278,6 +284,159 @@ components:
           example: Student transferred to the revised curriculum.
         changed_by:
           $ref: '#/components/schemas/UUID'
+        created_at:
+          type: string
+          format: date-time
+
+    AcademicCourse:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        university_id:
+          $ref: '#/components/schemas/UUID'
+        department_id:
+          type: string
+          format: uuid
+          nullable: true
+        course_code:
+          type: string
+          example: CSC101
+        title:
+          type: string
+          example: Introduction to Computer Science
+        description:
+          type: string
+          nullable: true
+        credit_hours:
+          type: number
+          nullable: true
+          example: 3
+        is_active:
+          type: boolean
+          example: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    AcademicSemester:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        university_id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+          example: First Semester
+        semester_number:
+          type: integer
+          example: 1
+        created_at:
+          type: string
+          format: date-time
+
+    AcademicYear:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        university_id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+          example: 2026/2027 Academic Year
+        start_date:
+          type: string
+          format: date
+          example: '2026-09-01'
+        end_date:
+          type: string
+          format: date
+          example: '2027-08-31'
+        is_current:
+          type: boolean
+          example: true
+        created_at:
+          type: string
+          format: date-time
+
+    AcademicPeriod:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        university_id:
+          $ref: '#/components/schemas/UUID'
+        academic_year_id:
+          $ref: '#/components/schemas/UUID'
+        academic_year_name:
+          type: string
+          example: 2026/2027 Academic Year
+        academic_semester_id:
+          $ref: '#/components/schemas/UUID'
+        academic_semester_name:
+          type: string
+          example: First Semester
+        start_date:
+          type: string
+          format: date
+          example: '2026-09-01'
+        end_date:
+          type: string
+          format: date
+          example: '2027-01-15'
+        status:
+          type: string
+          enum:
+            - upcoming
+            - active
+            - completed
+            - cancelled
+          example: upcoming
+        created_at:
+          type: string
+          format: date-time
+
+    ProgrammeCourse:
+      type: object
+      properties:
+        programme_course_id:
+          $ref: '#/components/schemas/UUID'
+        curriculum_version_id:
+          $ref: '#/components/schemas/UUID'
+        academic_course_id:
+          $ref: '#/components/schemas/UUID'
+        course_code:
+          type: string
+          example: CSC101
+        course_title:
+          type: string
+          example: Introduction to Computer Science
+        course_description:
+          type: string
+          nullable: true
+        credit_hours:
+          type: number
+          nullable: true
+          example: 3
+        academic_semester_id:
+          $ref: '#/components/schemas/UUID'
+        academic_semester_name:
+          type: string
+          example: First Semester
+        semester_number:
+          type: integer
+          example: 1
+        study_level:
+          type: integer
+          example: 100
+        is_compulsory:
+          type: boolean
+          example: true
         created_at:
           type: string
           format: date-time
@@ -3819,6 +3978,1791 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/academic-courses/{universityId}/academic-courses:
+    post:
+      tags:
+      - Academic Courses
+      summary: Create an academic course
+      description: Creates a course in the university academic course catalogue. The department ID may be null for a university-wide course.
+      operationId: createAcademicCourse
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - courseCode
+              - title
+              properties:
+                departmentId:
+                  type: string
+                  format: uuid
+                  nullable: true
+                courseCode:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+                  example: CSC101
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  example: Introduction to Computer Science
+                description:
+                  type: string
+                  nullable: true
+                  example: An introductory course in computer science.
+                creditHours:
+                  type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                  nullable: true
+                  example: 3
+      responses:
+        '201':
+          description: Academic course created successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic course created successfully.
+                  data:
+                    type: object
+                    properties:
+                      courseId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university ID or request body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to create courses for this university or department.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags:
+      - Academic Courses
+      summary: List academic courses
+      description: Retrieves the academic courses belonging to a university. Results can be filtered by department and active status.
+      operationId: listAcademicCourses
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: departmentId
+        in: query
+        required: false
+        description: Filter by department ID.
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: isActive
+        in: query
+        required: false
+        description: Filter by active status.
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: Academic courses retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic courses retrieved successfully.
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AcademicCourse'
+        '400':
+          description: Invalid university ID or query parameter.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to view these academic courses.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/academic-courses/{universityId}/academic-courses/{courseId}:
+    get:
+      tags:
+      - Academic Courses
+      summary: Get an academic course
+      description: Retrieves a single academic course by its ID.
+      operationId: getAcademicCourse
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: courseId
+        in: path
+        required: true
+        description: Academic course ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Academic course retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic course retrieved successfully.
+                  data:
+                    $ref: '#/components/schemas/AcademicCourse'
+        '400':
+          description: Invalid university or course ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to view this academic course.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Academic course not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      tags:
+      - Academic Courses
+      summary: Update an academic course
+      description: Updates the editable details of an existing academic course. At least one field must be provided. The course's university and department ownership are not changed by this operation.
+      operationId: updateAcademicCourse
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: courseId
+        in: path
+        required: true
+        description: Academic course ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                courseCode:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+                  example: CSC102
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  example: Programming Fundamentals
+                description:
+                  type: string
+                  nullable: true
+                creditHours:
+                  type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                  nullable: true
+      responses:
+        '200':
+          description: Academic course updated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic course updated successfully.
+                  data:
+                    type: object
+                    properties:
+                      courseId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university ID, course ID, or request body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to update this academic course.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/academic-courses/{universityId}/academic-courses/{courseId}/deactivate:
+    patch:
+      tags:
+      - Academic Courses
+      summary: Deactivate an academic course
+      description: Deactivates an academic course so it cannot be newly assigned to a programme curriculum.
+      operationId: deactivateAcademicCourse
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: courseId
+        in: path
+        required: true
+        description: Academic course ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Academic course deactivated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic course deactivated successfully.
+                  data:
+                    type: object
+                    properties:
+                      courseId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university or course ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to deactivate this academic course.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/academic-courses/{universityId}/academic-courses/{courseId}/reactivate:
+    patch:
+      tags:
+      - Academic Courses
+      summary: Reactivate an academic course
+      description: Reactivates a previously deactivated academic course.
+      operationId: reactivateAcademicCourse
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: courseId
+        in: path
+        required: true
+        description: Academic course ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Academic course reactivated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic course reactivated successfully.
+                  data:
+                    type: object
+                    properties:
+                      courseId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university or course ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to reactivate this academic course.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/academic-semesters/{universityId}/academic-semesters:
+    post:
+      tags:
+      - Academic Semesters
+      summary: Create an academic semester
+      description: Creates a reusable semester definition for a university.
+      operationId: createAcademicSemester
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              - semesterNumber
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  example: First Semester
+                semesterNumber:
+                  type: integer
+                  minimum: 1
+                  maximum: 32767
+                  example: 1
+      responses:
+        '201':
+          description: Academic semester created successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic semester created successfully.
+                  data:
+                    type: object
+                    properties:
+                      semesterId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university ID or request body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to manage academic semesters for this university.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags:
+      - Academic Semesters
+      summary: List academic semesters
+      description: Retrieves the academic semester definitions configured for a university.
+      operationId: listAcademicSemesters
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Academic semesters retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic semesters retrieved successfully.
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AcademicSemester'
+        '400':
+          description: Invalid university ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to view academic semesters for this university.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/academic-semesters/{universityId}/academic-semesters/{semesterId}:
+    get:
+      tags:
+      - Academic Semesters
+      summary: Get an academic semester
+      description: Retrieves a single academic semester by its ID.
+      operationId: getAcademicSemester
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: semesterId
+        in: path
+        required: true
+        description: Academic semester ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Academic semester retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic semester retrieved successfully.
+                  data:
+                    $ref: '#/components/schemas/AcademicSemester'
+        '400':
+          description: Invalid university or semester ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to view this academic semester.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Academic semester not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      tags:
+      - Academic Semesters
+      summary: Update an academic semester
+      description: Updates an existing academic semester. At least one editable field must be provided.
+      operationId: updateAcademicSemester
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: semesterId
+        in: path
+        required: true
+        description: Academic semester ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  example: Second Semester
+                semesterNumber:
+                  type: integer
+                  minimum: 1
+                  maximum: 32767
+                  example: 2
+      responses:
+        '200':
+          description: Academic semester updated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic semester updated successfully.
+                  data:
+                    type: object
+                    properties:
+                      semesterId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university ID, semester ID, or request body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to update this academic semester.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Academic semester not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/academic-years/{universityId}/academic-years:
+    post:
+      tags:
+      - Academic Years
+      summary: Create an academic year
+      description: Creates an academic year for a university.
+      operationId: createAcademicYear
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - name
+              - startDate
+              - endDate
+              - isCurrent
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+                  example: 2026/2027 Academic Year
+                startDate:
+                  type: string
+                  format: date
+                  example: '2026-09-01'
+                endDate:
+                  type: string
+                  format: date
+                  example: '2027-08-31'
+                isCurrent:
+                  type: boolean
+                  example: true
+      responses:
+        '201':
+          description: Academic year created successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic year created successfully.
+                  data:
+                    type: object
+                    properties:
+                      academicYearId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university ID or request body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to manage academic years for this university.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      tags:
+      - Academic Years
+      summary: List academic years
+      description: Retrieves the academic years configured for a university.
+      operationId: listAcademicYears
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Academic years retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic years retrieved successfully.
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AcademicYear'
+        '400':
+          description: Invalid university ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to view academic years for this university.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/academic-years/{universityId}/academic-years/{academicYearId}:
+    get:
+      tags:
+      - Academic Years
+      summary: Get an academic year
+      description: Retrieves a single academic year by its ID.
+      operationId: getAcademicYear
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: academicYearId
+        in: path
+        required: true
+        description: Academic year ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Academic year retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic year retrieved successfully.
+                  data:
+                    $ref: '#/components/schemas/AcademicYear'
+        '400':
+          description: Invalid university ID or academic year ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to view this academic year.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Academic year not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    patch:
+      tags:
+      - Academic Years
+      summary: Update an academic year
+      description: Updates an existing academic year. At least one editable field must be provided.
+      operationId: updateAcademicYear
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: academicYearId
+        in: path
+        required: true
+        description: Academic year ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+                  example: 2026/2027 Academic Year
+                startDate:
+                  type: string
+                  format: date
+                  example: '2026-09-01'
+                endDate:
+                  type: string
+                  format: date
+                  example: '2027-08-31'
+                isCurrent:
+                  type: boolean
+                  example: true
+      responses:
+        '200':
+          description: Academic year updated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic year updated successfully.
+                  data:
+                    type: object
+                    properties:
+                      academicYearId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university ID, academic year ID, or request body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to update this academic year.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Academic year not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/academic-periods/{universityId}/academic-periods:
+    post:
+      tags:
+      - Academic Periods
+      summary: Create an academic period
+      description: Creates an academic period within an academic year using a university semester definition.
+      operationId: createAcademicPeriod
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - academicYearId
+              - academicSemesterId
+              - startDate
+              - endDate
+              properties:
+                academicYearId:
+                  $ref: '#/components/schemas/UUID'
+                academicSemesterId:
+                  $ref: '#/components/schemas/UUID'
+                startDate:
+                  type: string
+                  format: date
+                  example: '2026-09-01'
+                endDate:
+                  type: string
+                  format: date
+                  example: '2027-01-15'
+                status:
+                  type: string
+                  enum:
+                    - upcoming
+                    - active
+                    - completed
+                    - cancelled
+                  default: upcoming
+                  example: upcoming
+      responses:
+        '201':
+          description: Academic period created successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic period created successfully.
+                  data:
+                    type: object
+                    properties:
+                      academicPeriodId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university ID or request body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to manage academic periods for this university.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      tags:
+      - Academic Periods
+      summary: List academic periods
+      description: Retrieves academic periods configured for a university, including their academic year and semester names.
+      operationId: listAcademicPeriods
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Academic periods retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic periods retrieved successfully.
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AcademicPeriod'
+        '400':
+          description: Invalid university ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to view academic periods for this university.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/academic-periods/{universityId}/academic-periods/{academicPeriodId}:
+    get:
+      tags:
+      - Academic Periods
+      summary: Get an academic period
+      description: Retrieves a single academic period by its ID.
+      operationId: getAcademicPeriod
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: academicPeriodId
+        in: path
+        required: true
+        description: Academic period ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Academic period retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic period retrieved successfully.
+                  data:
+                    $ref: '#/components/schemas/AcademicPeriod'
+        '400':
+          description: Invalid university ID or academic period ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to view this academic period.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Academic period not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    patch:
+      tags:
+      - Academic Periods
+      summary: Update an academic period
+      description: Updates an existing academic period. At least one editable field must be provided.
+      operationId: updateAcademicPeriod
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        description: University ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: academicPeriodId
+        in: path
+        required: true
+        description: Academic period ID
+        schema:
+          $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                academicYearId:
+                  $ref: '#/components/schemas/UUID'
+                academicSemesterId:
+                  $ref: '#/components/schemas/UUID'
+                startDate:
+                  type: string
+                  format: date
+                  example: '2026-09-01'
+                endDate:
+                  type: string
+                  format: date
+                  example: '2027-01-15'
+                status:
+                  type: string
+                  enum:
+                    - upcoming
+                    - active
+                    - completed
+                    - cancelled
+                  example: active
+      responses:
+        '200':
+          description: Academic period updated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Academic period updated successfully.
+                  data:
+                    type: object
+                    properties:
+                      academicPeriodId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid university ID, academic period ID, or request body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to update this academic period.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Academic period not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/{universityId}/programmes/{programmeId}/curriculum-versions/{curriculumVersionId}/courses:
+    post:
+      tags:
+      - Programme Courses
+      summary: Add an academic course to a curriculum version
+      operationId: addProgrammeCourse
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: programmeId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: curriculumVersionId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - academicCourseId
+              - academicSemesterId
+              - studyLevel
+              - isCompulsory
+              properties:
+                academicCourseId:
+                  $ref: '#/components/schemas/UUID'
+                academicSemesterId:
+                  $ref: '#/components/schemas/UUID'
+                studyLevel:
+                  type: integer
+                  minimum: 1
+                  maximum: 32767
+                  example: 100
+                isCompulsory:
+                  type: boolean
+                  example: true
+      responses:
+        '201':
+          description: Course added to curriculum successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Course added to curriculum successfully.
+                  data:
+                    type: object
+                    properties:
+                      programmeCourseId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid request parameters or body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient permissions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      tags:
+      - Programme Courses
+      summary: List courses assigned to a curriculum version
+      operationId: getProgrammeCourses
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: programmeId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: curriculumVersionId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Programme courses retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Programme courses retrieved successfully.
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProgrammeCourse'
+        '400':
+          description: Invalid request parameters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient permissions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/{universityId}/programmes/{programmeId}/curriculum-versions/{curriculumVersionId}/courses/{programmeCourseId}:
+    get:
+      tags:
+      - Programme Courses
+      summary: Retrieve a course assignment
+      operationId: getProgrammeCourseById
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: programmeId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: curriculumVersionId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: programmeCourseId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Programme course retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Programme course retrieved successfully.
+                  data:
+                    $ref: '#/components/schemas/ProgrammeCourse'
+        '400':
+          description: Invalid request parameters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient permissions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Programme course not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    patch:
+      tags:
+      - Programme Courses
+      summary: Update a course assignment
+      operationId: updateProgrammeCourse
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: programmeId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: curriculumVersionId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: programmeCourseId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                academicSemesterId:
+                  $ref: '#/components/schemas/UUID'
+                studyLevel:
+                  type: integer
+                  minimum: 1
+                  maximum: 32767
+                  example: 200
+                isCompulsory:
+                  type: boolean
+                  example: false
+      responses:
+        '200':
+          description: Programme course updated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Programme course updated successfully.
+                  data:
+                    type: object
+                    properties:
+                      programmeCourseId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid request parameters or body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient permissions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Programme course not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags:
+      - Programme Courses
+      summary: Remove a course from a curriculum version
+      operationId: removeProgrammeCourse
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: universityId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: programmeId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: curriculumVersionId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: programmeCourseId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Programme course removed successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Programme course removed successfully.
+                  data:
+                    type: object
+                    properties:
+                      programmeCourseId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid request parameters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient permissions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error.
           content:
             application/json:
               schema:
