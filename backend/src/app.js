@@ -38,7 +38,6 @@ app.use('/api/academic-courses', academicCourseRoutes);
 app.use('/api/academic-semesters', academicSemesterRoutes);
 app.use('/api/academic-years', academicYearRoutes);
 app.use('/api/academic-periods', academicPeriodRoutes);
-app.use('/api', programmeCourseRoutes);
 
 // Welcome endpoint
 app.get('/', (req, res) => {
@@ -116,6 +115,8 @@ app.get('/api/health/database', async (req, res) => {
 
 
 
+
+app.use('/api', programmeCourseRoutes);
 
 // Centralized error handling middleware
 app.use(errorHandler);
