@@ -14,6 +14,7 @@ const academicSemesterRoutes = require('./routes/academicSemesterRoutes');
 const academicYearRoutes = require('./routes/academicYearRoutes');
 const academicPeriodRoutes = require('./routes/academicPeriodRoutes');
 const programmeCourseRoutes = require('./routes/programmeCourseRoutes');
+const courseOfferingRoutes = require('./routes/courseOfferingRoutes');
 const requireAuth = require('./middleware/requireAuth');
 const withIdentityContext = require('./utils/withIdentityContext');
 
@@ -117,6 +118,7 @@ app.get('/api/health/database', async (req, res) => {
 
 
 app.use('/api', programmeCourseRoutes);
+app.use('/api', courseOfferingRoutes);
 
 // Centralized error handling middleware
 app.use(errorHandler);

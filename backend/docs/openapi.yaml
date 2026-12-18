@@ -34,11 +34,13 @@ tags:
   - name: Curriculum Versions
     description: Curriculum version management by assigned Department Admins
   - name: Academic Courses
-    description: University-wide academic course catalogue management
+    description: Academic course catalogue management by University Admins and Department Admins within their permitted scope.
   - name: Academic Semesters
-    description: Reusable academic semester definitions for a university
+    description: University Admin-only management of reusable academic semester definitions for a university.
   - name: Programme Courses
-    description: Course assignments within programme curriculum versions
+    description: University Admins and Department Admins can manage programme course assignments. Department Admin access is limited to programmes in their assigned department.
+  - name: Course Offerings
+    description: Course offering and curriculum association management by University Admins and Department Admins within their permitted department scope. University-wide course offerings are restricted to University Admins.
 
 components:
   securitySchemes:
@@ -437,6 +439,98 @@ components:
         is_compulsory:
           type: boolean
           example: true
+        created_at:
+          type: string
+          format: date-time
+
+
+    CourseOffering:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        university_id:
+          $ref: '#/components/schemas/UUID'
+        academic_course_id:
+          $ref: '#/components/schemas/UUID'
+        course_code:
+          type: string
+          example: CSC101
+        course_title:
+          type: string
+          example: Introduction to Computer Science
+        academic_period_id:
+          $ref: '#/components/schemas/UUID'
+        period_start_date:
+          type: string
+          format: date
+        period_end_date:
+          type: string
+          format: date
+        period_status:
+          type: string
+          enum:
+            - upcoming
+            - active
+            - completed
+            - cancelled
+        offering_code:
+          type: string
+          nullable: true
+          example: CSC101-2026-1
+        status:
+          type: string
+          enum:
+            - planned
+            - active
+            - completed
+            - cancelled
+          example: planned
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    OfferingProgramme:
+      type: object
+      properties:
+        association_id:
+          $ref: '#/components/schemas/UUID'
+        course_offering_id:
+          $ref: '#/components/schemas/UUID'
+        academic_course_id:
+          $ref: '#/components/schemas/UUID'
+        curriculum_version_id:
+          $ref: '#/components/schemas/UUID'
+        version_label:
+          type: string
+          example: 2026 Curriculum
+        version_description:
+          type: string
+          nullable: true
+        effective_from:
+          type: string
+          format: date
+        effective_to:
+          type: string
+          format: date
+          nullable: true
+        is_current:
+          type: boolean
+        programme_id:
+          $ref: '#/components/schemas/UUID'
+        programme_name:
+          type: string
+        programme_code:
+          type: string
+        award_type:
+          type: string
+        department_id:
+          $ref: '#/components/schemas/UUID'
+        department_name:
+          type: string
         created_at:
           type: string
           format: date-time
@@ -2756,7 +2850,7 @@ paths:
       tags:
         - Academic Programmes
       summary: Create an academic programme
-      description: Creates an academic programme under an active department managed by the authenticated Department Admin. Programme codes must be unique within the university, regardless of letter case.
+      description: Creates an academic programme under an active department. Only a Department Admin assigned to that department may create programmes. University Admin has read-only access. Programme codes must be unique within the university, regardless of letter case.
       security:
         - bearerAuth: []
       parameters:
@@ -2828,7 +2922,7 @@ paths:
         '401':
           description: Authentication required.
         '403':
-          description: Department Admin authorization required, or the authenticated Department Admin is not assigned to the department.
+          description: Only a Department Admin assigned to the target department may create an academic programme.
         '404':
           description: Department not found.
         '409':
@@ -2840,7 +2934,7 @@ paths:
       tags:
         - Academic Programmes
       summary: List academic programmes
-      description: Returns academic programmes belonging to departments assigned to the authenticated Department Admin. Results are ordered by creation date, newest first.
+      description: University Admin can list all academic programmes within the university. Department Admin can list programmes belonging only to their assigned departments. Results are ordered by creation date, newest first.
       security:
         - bearerAuth: []
       parameters:
@@ -2852,7 +2946,7 @@ paths:
         - name: departmentId
           in: query
           required: false
-          description: Filter programmes by department. The Department Admin must be assigned to this department.
+          description: Filter programmes by department. Department Admin may only filter by an assigned department; University Admin may filter by any department in the university.
           schema:
             $ref: '#/components/schemas/UUID'
         - name: status
@@ -2885,7 +2979,7 @@ paths:
         '401':
           description: Authentication required.
         '403':
-          description: University access denied or the Department Admin is not assigned to the requested department.
+          description: University access denied, or Department Admin is not assigned to the requested department.
         '500':
           description: Unexpected server error.
 
@@ -2894,7 +2988,7 @@ paths:
       tags:
         - Academic Programmes
       summary: Get an academic programme
-      description: Retrieves a single academic programme managed by the authenticated Department Admin.
+      description: Retrieves an academic programme within the university. University Admin can view all programmes; Department Admin can view programmes belonging only to their assigned department.
       security:
         - bearerAuth: []
       parameters:
@@ -2926,7 +3020,7 @@ paths:
         '401':
           description: Authentication required.
         '403':
-          description: University access denied or Department Admin access denied.
+          description: University access denied or the caller does not have permission to access this programme.
         '404':
           description: Academic programme not found or not accessible.
         '500':
@@ -2936,7 +3030,7 @@ paths:
       tags:
         - Academic Programmes
       summary: Update an academic programme
-      description: Updates the supplied fields of an academic programme managed by the authenticated Department Admin. At least one field must be provided. Null values are treated as unchanged by the update service.
+      description: Updates the supplied fields of an academic programme. Only a Department Admin assigned to the programme's department may update it; University Admin has read-only access. At least one field must be provided. Null values are treated as unchanged by the update service.
       security:
         - bearerAuth: []
       parameters:
@@ -3008,7 +3102,7 @@ paths:
         '401':
           description: Authentication required.
         '403':
-          description: University access denied or Department Admin access denied.
+          description: University access denied or the caller does not have permission to access this programme.
         '404':
           description: Academic programme not found.
         '409':
@@ -3075,7 +3169,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Caller is not an assigned Department Admin
+          description: Only a Department Admin assigned to the programme's department may perform this action. University Admin is read-only for academic programmes.
           content:
             application/json:
               schema:
@@ -3159,7 +3253,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Caller is not an assigned Department Admin
+          description: Only a Department Admin assigned to the programme's department may perform this action. University Admin is read-only for academic programmes.
           content:
             application/json:
               schema:
@@ -3246,7 +3340,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Caller is not an assigned Department Admin
+          description: Only a Department Admin assigned to the programme's department may perform this action. University Admin is read-only for academic programmes.
           content:
             application/json:
               schema:
@@ -3275,7 +3369,7 @@ paths:
       tags:
         - Curriculum Versions
       summary: Create a curriculum version
-      description: Creates a curriculum version for a programme. Requires an assigned Department Admin.
+      description: Creates a curriculum version for a programme. University Admins may create versions for any programme within their university. Department Admins may create versions only for programmes in their assigned departments.
       security:
         - bearerAuth: []
       parameters:
@@ -3320,7 +3414,7 @@ paths:
         '401':
           description: Authentication required
         '403':
-          description: Not authorised
+          description: Not authorised to manage this programme or its curriculum versions.
         '404':
           description: Programme or department not found
         '409':
@@ -3332,7 +3426,7 @@ paths:
       tags:
         - Curriculum Versions
       summary: List curriculum versions
-      description: Lists current and historical curriculum versions for a programme.
+      description: Lists current and historical curriculum versions for a programme. University Admins may list versions for any programme within their university. Department Admins may list versions only for programmes in their assigned departments.
       security:
         - bearerAuth: []
       parameters:
@@ -3352,7 +3446,7 @@ paths:
         '401':
           description: Authentication required
         '403':
-          description: Not authorised
+          description: Not authorised to manage this programme or its curriculum versions.
         '404':
           description: Programme not found
         '500':
@@ -3363,6 +3457,7 @@ paths:
       tags:
         - Curriculum Versions
       summary: Get a curriculum version
+      description: Retrieves a curriculum version. University Admins may view versions for any programme within their university. Department Admins may view versions only for programmes in their assigned departments.
       security:
         - bearerAuth: []
       parameters:
@@ -3387,7 +3482,7 @@ paths:
         '401':
           description: Authentication required
         '403':
-          description: Not authorised
+          description: Not authorised to manage this programme or its curriculum versions.
         '404':
           description: Curriculum version not found
         '500':
@@ -3397,7 +3492,7 @@ paths:
       tags:
         - Curriculum Versions
       summary: Update a curriculum version
-      description: Updates a version's label, description, and effective dates. A referenced version's label cannot be changed.
+      description: University Admins may update versions for any programme within their university. Department Admins may update versions only for programmes in their assigned departments. Updates a version's label, description, and effective dates. A referenced version's label cannot be changed.
       security:
         - bearerAuth: []
       parameters:
@@ -3449,7 +3544,7 @@ paths:
         '401':
           description: Authentication required
         '403':
-          description: Not authorised
+          description: Not authorised to manage this programme or its curriculum versions.
         '404':
           description: Curriculum version not found
         '409':
@@ -3462,7 +3557,7 @@ paths:
       tags:
         - Curriculum Versions
       summary: Set the current curriculum version
-      description: Makes the selected version current for its programme. Existing student enrolments are not changed.
+      description: University Admins may set the current version for any programme within their university. Department Admins may do so only for programmes in their assigned departments. Makes the selected version current for its programme. Existing student enrolments are not changed.
       security:
         - bearerAuth: []
       parameters:
@@ -3487,7 +3582,7 @@ paths:
         '401':
           description: Authentication required
         '403':
-          description: Not authorised
+          description: Not authorised to manage this programme or its curriculum versions.
         '404':
           description: Curriculum version not found
         '409':
@@ -3504,7 +3599,7 @@ paths:
         Enrols an eligible student in an active academic programme.
         The student must have active university membership and an active
         student role. The selected curriculum version must belong to
-        the selected programme. Only University Admins may perform this action.
+        the selected programme. University Admins may create enrolments across the university. Department Admins may create enrolments only for programmes in their assigned departments.
       operationId: createProgrammeEnrollment
       security:
         - bearerAuth: []
@@ -3564,7 +3659,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Caller is not an authorised University Admin
+          description: Caller is not authorised to perform this operation for the requested university or programme department.
           content:
             application/json:
               schema:
@@ -3592,7 +3687,7 @@ paths:
       tags:
         - Programme Enrolments
       summary: List programme enrolments
-      description: Lists programme enrolments for a university. University Admin access is required.
+      description: University Admins can list enrolments across the university. Department Admins can list enrolments only for programmes in their assigned departments.
       operationId: listProgrammeEnrollments
       security:
         - bearerAuth: []
@@ -3642,7 +3737,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Caller is not an authorised University Admin
+          description: Caller is not authorised to perform this operation for the requested university or programme department.
           content:
             application/json:
               schema:
@@ -3659,6 +3754,7 @@ paths:
       tags:
         - Programme Enrolments
       summary: Retrieve a programme enrolment
+      description: Retrieves a programme enrolment. University Admins can access enrolments across the university; Department Admins can access enrolments only for programmes in their assigned departments.
       operationId: getProgrammeEnrollment
       security:
         - bearerAuth: []
@@ -3701,7 +3797,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Caller is not an authorised University Admin
+          description: Caller is not authorised to perform this operation for the requested university or programme department.
           content:
             application/json:
               schema:
@@ -3725,7 +3821,7 @@ paths:
         - Programme Enrolments
       summary: Update programme enrolment status
       description: |
-        Updates an enrolment's status. Withdrawn and completed enrolments
+        University Admins and Department Admins assigned to the enrolment's programme department may update its status. Withdrawn and completed enrolments
         are terminal and cannot be reactivated or changed.
       operationId: updateProgrammeEnrollmentStatus
       security:
@@ -3795,7 +3891,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Caller is not an authorised University Admin
+          description: Caller is not authorised to perform this operation for the requested university or programme department.
           content:
             application/json:
               schema:
@@ -3825,7 +3921,7 @@ paths:
         - Programme Enrolments
       summary: Change an enrolment's curriculum version
       description: |
-        Changes the curriculum version assigned to an active or suspended
+        University Admins and Department Admins assigned to the enrolment's programme department may change the curriculum version assigned to an active or suspended
         programme enrolment. The new curriculum version must belong to
         the same programme. The change is recorded in curriculum history.
       operationId: changeProgrammeEnrollmentCurriculum
@@ -3891,7 +3987,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Caller is not an authorised University Admin
+          description: Caller is not authorised to perform this operation for the requested university or programme department.
           content:
             application/json:
               schema:
@@ -3920,7 +4016,7 @@ paths:
       tags:
         - Programme Enrolments
       summary: Retrieve programme enrolment curriculum history
-      description: Retrieves the recorded curriculum changes for an enrolment.
+      description: Retrieves recorded curriculum changes for an enrolment. University Admins can access enrolments across the university; Department Admins can access enrolments only for programmes in their assigned departments.
       operationId: getProgrammeEnrollmentCurriculumHistory
       security:
         - bearerAuth: []
@@ -3965,7 +4061,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Caller is not an authorised University Admin
+          description: Caller is not authorised to perform this operation for the requested university or programme department.
           content:
             application/json:
               schema:
@@ -3988,7 +4084,7 @@ paths:
       tags:
       - Academic Courses
       summary: Create an academic course
-      description: Creates a course in the university academic course catalogue. The department ID may be null for a university-wide course.
+      description: University Admins may create university-wide courses (departmentId null) and department-specific courses. Department Admins may create courses only for their assigned department and cannot create university-wide courses.
       operationId: createAcademicCourse
       security:
       - bearerAuth: []
@@ -4080,7 +4176,7 @@ paths:
       tags:
       - Academic Courses
       summary: List academic courses
-      description: Retrieves the academic courses belonging to a university. Results can be filtered by department and active status.
+      description: University Admins may list all university courses or filter by department. Department Admins must specify their assigned departmentId and can list only courses belonging to that department. University-wide courses are excluded from Department Admin results.
       operationId: listAcademicCourses
       security:
       - bearerAuth: []
@@ -4094,7 +4190,7 @@ paths:
       - name: departmentId
         in: query
         required: false
-        description: Filter by department ID.
+        description: University Admins may filter by any department. Department Admins must provide their assigned department ID.
         schema:
           $ref: '#/components/schemas/UUID'
       - name: isActive
@@ -4151,7 +4247,7 @@ paths:
       tags:
       - Academic Courses
       summary: Get an academic course
-      description: Retrieves a single academic course by its ID.
+      description: University Admins may retrieve any course in their university, including university-wide courses. Department Admins may retrieve only courses belonging to their assigned department. University-wide courses are not accessible to Department Admins.
       operationId: getAcademicCourse
       security:
       - bearerAuth: []
@@ -4218,7 +4314,7 @@ paths:
       tags:
       - Academic Courses
       summary: Update an academic course
-      description: Updates the editable details of an existing academic course. At least one field must be provided. The course's university and department ownership are not changed by this operation.
+      description: University Admins may update any course in their university, including university-wide courses. Department Admins may update only courses belonging to their assigned department. At least one field must be provided. The course's university and department ownership are not changed by this operation.
       operationId: updateAcademicCourse
       security:
       - bearerAuth: []
@@ -4310,7 +4406,7 @@ paths:
       tags:
       - Academic Courses
       summary: Deactivate an academic course
-      description: Deactivates an academic course so it cannot be newly assigned to a programme curriculum.
+      description: University Admins may deactivate any course in their university. Department Admins may deactivate only courses belonging to their assigned department. Deactivation prevents a course from being newly assigned to a programme curriculum.
       operationId: deactivateAcademicCourse
       security:
       - bearerAuth: []
@@ -4376,7 +4472,7 @@ paths:
       tags:
       - Academic Courses
       summary: Reactivate an academic course
-      description: Reactivates a previously deactivated academic course.
+      description: University Admins may reactivate any course in their university. Department Admins may reactivate only courses belonging to their assigned department.
       operationId: reactivateAcademicCourse
       security:
       - bearerAuth: []
@@ -4442,7 +4538,7 @@ paths:
       tags:
       - Academic Semesters
       summary: Create an academic semester
-      description: Creates a reusable semester definition for a university.
+      description: Creates a reusable semester definition for a university. Only University Admins may perform this operation.
       operationId: createAcademicSemester
       security:
       - bearerAuth: []
@@ -4520,7 +4616,7 @@ paths:
       tags:
       - Academic Semesters
       summary: List academic semesters
-      description: Retrieves the academic semester definitions configured for a university.
+      description: Retrieves the academic semester definitions configured for a university. Only University Admins may perform this operation.
       operationId: listAcademicSemesters
       security:
       - bearerAuth: []
@@ -4579,7 +4675,7 @@ paths:
       tags:
       - Academic Semesters
       summary: Get an academic semester
-      description: Retrieves a single academic semester by its ID.
+      description: Retrieves a single academic semester by its ID. Only University Admins may perform this operation.
       operationId: getAcademicSemester
       security:
       - bearerAuth: []
@@ -4646,7 +4742,7 @@ paths:
       tags:
       - Academic Semesters
       summary: Update an academic semester
-      description: Updates an existing academic semester. At least one editable field must be provided.
+      description: Updates an existing academic semester. At least one editable field must be provided. Only University Admins may perform this operation.
       operationId: updateAcademicSemester
       security:
       - bearerAuth: []
@@ -4736,7 +4832,7 @@ paths:
       tags:
       - Academic Years
       summary: Create an academic year
-      description: Creates an academic year for a university.
+      description: Creates an academic year for a university. Only University Admins may perform this operation.
       operationId: createAcademicYear
       security:
       - bearerAuth: []
@@ -4824,7 +4920,7 @@ paths:
       tags:
       - Academic Years
       summary: List academic years
-      description: Retrieves the academic years configured for a university.
+      description: Retrieves the academic years configured for a university. Only University Admins may perform this operation.
       operationId: listAcademicYears
       security:
       - bearerAuth: []
@@ -4883,7 +4979,7 @@ paths:
       tags:
       - Academic Years
       summary: Get an academic year
-      description: Retrieves a single academic year by its ID.
+      description: Retrieves a single academic year by its ID. Only University Admins may perform this operation.
       operationId: getAcademicYear
       security:
       - bearerAuth: []
@@ -4951,7 +5047,7 @@ paths:
       tags:
       - Academic Years
       summary: Update an academic year
-      description: Updates an existing academic year. At least one editable field must be provided.
+      description: Updates an existing academic year. At least one editable field must be provided. Only University Admins may perform this operation.
       operationId: updateAcademicYear
       security:
       - bearerAuth: []
@@ -5048,7 +5144,7 @@ paths:
       tags:
       - Academic Periods
       summary: Create an academic period
-      description: Creates an academic period within an academic year using a university semester definition.
+      description: Creates an academic period within an academic year using a university semester definition. Only University Admins may perform this operation.
       operationId: createAcademicPeriod
       security:
       - bearerAuth: []
@@ -5141,7 +5237,7 @@ paths:
       tags:
       - Academic Periods
       summary: List academic periods
-      description: Retrieves academic periods configured for a university, including their academic year and semester names.
+      description: Retrieves academic periods configured for a university, including their academic year and semester names. Only University Admins may perform this operation.
       operationId: listAcademicPeriods
       security:
       - bearerAuth: []
@@ -5200,7 +5296,7 @@ paths:
       tags:
       - Academic Periods
       summary: Get an academic period
-      description: Retrieves a single academic period by its ID.
+      description: Retrieves a single academic period by its ID. Only University Admins may perform this operation.
       operationId: getAcademicPeriod
       security:
       - bearerAuth: []
@@ -5268,7 +5364,7 @@ paths:
       tags:
       - Academic Periods
       summary: Update an academic period
-      description: Updates an existing academic period. At least one editable field must be provided.
+      description: Updates an existing academic period. At least one editable field must be provided. Only University Admins may perform this operation.
       operationId: updateAcademicPeriod
       security:
       - bearerAuth: []
@@ -5369,6 +5465,7 @@ paths:
       tags:
       - Programme Courses
       summary: Add an academic course to a curriculum version
+      description: Adds an academic course to a curriculum version. University Admins may manage all university programmes; Department Admins are restricted to their assigned department.
       operationId: addProgrammeCourse
       security:
       - bearerAuth: []
@@ -5445,7 +5542,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Insufficient permissions.
+          description: Caller is not authorised to manage or view this programme course within the requested programme department.
           content:
             application/json:
               schema:
@@ -5461,6 +5558,7 @@ paths:
       tags:
       - Programme Courses
       summary: List courses assigned to a curriculum version
+      description: Lists courses assigned to a curriculum version. University Admins may view all university programmes; Department Admins are restricted to their assigned department.
       operationId: getProgrammeCourses
       security:
       - bearerAuth: []
@@ -5511,7 +5609,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Insufficient permissions.
+          description: Caller is not authorised to manage or view this programme course within the requested programme department.
           content:
             application/json:
               schema:
@@ -5528,6 +5626,7 @@ paths:
       tags:
       - Programme Courses
       summary: Retrieve a course assignment
+      description: Retrieves a course assignment. University Admins may view all university programmes; Department Admins are restricted to their assigned department.
       operationId: getProgrammeCourseById
       security:
       - bearerAuth: []
@@ -5581,7 +5680,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Insufficient permissions.
+          description: Caller is not authorised to manage or view this programme course within the requested programme department.
           content:
             application/json:
               schema:
@@ -5603,6 +5702,7 @@ paths:
       tags:
       - Programme Courses
       summary: Update a course assignment
+      description: Updates a course assignment. University Admins may manage all university programmes; Department Admins are restricted to their assigned department.
       operationId: updateProgrammeCourse
       security:
       - bearerAuth: []
@@ -5678,7 +5778,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Insufficient permissions.
+          description: Caller is not authorised to manage or view this programme course within the requested programme department.
           content:
             application/json:
               schema:
@@ -5700,6 +5800,7 @@ paths:
       tags:
       - Programme Courses
       summary: Remove a course from a curriculum version
+      description: Removes a course assignment. University Admins may manage all university programmes; Department Admins are restricted to their assigned department.
       operationId: removeProgrammeCourse
       security:
       - bearerAuth: []
@@ -5756,13 +5857,550 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Insufficient permissions.
+          description: Caller is not authorised to manage or view this programme course within the requested programme department.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/{universityId}/course-offerings:
+    post:
+      tags:
+        - Course Offerings
+      summary: Create a course offering
+      description: Creates a planned course offering. University Admins may create offerings for any course in the university, including university-wide courses. Department Admins may create offerings only for courses belonging to their assigned department.
+      operationId: createCourseOffering
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - academicCourseId
+                - academicPeriodId
+              properties:
+                academicCourseId:
+                  $ref: '#/components/schemas/UUID'
+                academicPeriodId:
+                  $ref: '#/components/schemas/UUID'
+                offeringCode:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                  nullable: true
+                  example: CSC101-2026-1
+      responses:
+        '201':
+          description: Course offering created successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      offeringId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid request parameters or body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to create this course offering for the requested university or course department.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: An offering already exists for this course and academic period, or the course or period is ineligible.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      tags:
+        - Course Offerings
+      summary: List course offerings
+      description: Retrieves course offerings in the university. University Admins can view all offerings. Department Admins can view only offerings for courses belonging to their assigned department; university-wide course offerings are excluded.
+      operationId: listCourseOfferings
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Course offerings retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CourseOffering'
+        '400':
+          description: Invalid university ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to view course offerings for the requested university or course department.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/{universityId}/course-offerings/{offeringId}:
+    get:
+      tags:
+        - Course Offerings
+      summary: Get a course offering
+      description: Retrieves a course offering by its ID, including its academic course and academic period details. University Admins may view any offering in the university. Department Admins may view only offerings for courses in their assigned department; university-wide course offerings are restricted to University Admins.
+      operationId: getCourseOffering
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: offeringId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Course offering retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CourseOffering'
+        '400':
+          description: Invalid request parameters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to view this course offering for the requested university or course department.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Course offering not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    patch:
+      tags:
+        - Course Offerings
+      summary: Update a course offering
+      description: Updates the offering code or status, subject to the permitted offering status transitions. University Admins may update any offering in the university. Department Admins may update only offerings for courses in their assigned department; university-wide course offerings are restricted to University Admins.
+      operationId: updateCourseOffering
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: offeringId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                offeringCode:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                  nullable: true
+                  example: CSC101-2026-1
+                status:
+                  type: string
+                  enum:
+                    - planned
+                    - active
+                    - completed
+                    - cancelled
+      responses:
+        '200':
+          description: Course offering updated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      offeringId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid request parameters or body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to update this course offering for the requested university or course department.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Course offering not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Requested status transition is not permitted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/{universityId}/course-offerings/{offeringId}/programmes:
+    post:
+      tags:
+        - Course Offerings
+      summary: Associate a curriculum version with a course offering
+      description: Associates a curriculum version that contains the offering's academic course. University Admins may manage associations for any offering in the university. Department Admins may do so only for offerings whose course belongs to their assigned department. University-wide course offerings are restricted to University Admins. The offering must be planned or active.
+      operationId: addOfferingProgramme
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: offeringId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - curriculumVersionId
+              properties:
+                curriculumVersionId:
+                  $ref: '#/components/schemas/UUID'
+      responses:
+        '201':
+          description: Curriculum version associated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      associationId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid request parameters or body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to manage this course offering or its curriculum associations for the requested university or course department.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Course offering or curriculum version not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Curriculum version is ineligible, already associated, or the offering cannot accept new associations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      tags:
+        - Course Offerings
+      summary: List curriculum versions associated with a course offering
+      description: Retrieves all curriculum versions associated with the specified course offering. University Admins may view associations for any offering in the university. Department Admins may view them only for offerings whose course belongs to their assigned department. University-wide course offerings are restricted to University Admins.
+      operationId: listOfferingProgrammes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: offeringId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Offering curriculum associations retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OfferingProgramme'
+        '400':
+          description: Invalid request parameters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to view curriculum associations for this course offering.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Course offering not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/{universityId}/course-offerings/{offeringId}/programmes/{associationId}:
+    delete:
+      tags:
+        - Course Offerings
+      summary: Remove a curriculum version association
+      description: Removes a curriculum version association from a course offering. University Admins may remove associations across the university. Department Admins may remove them only for offerings whose course belongs to their assigned department. University-wide course offerings are restricted to University Admins. Removal is blocked after class sections exist, and only planned or active offerings may be modified.
+      operationId: removeOfferingProgramme
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: universityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: offeringId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+        - name: associationId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Curriculum version association removed successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      associationId:
+                        $ref: '#/components/schemas/UUID'
+        '400':
+          description: Invalid request parameters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Caller is not authorised to remove this curriculum association for the requested university or course department.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Course offering or association not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Association cannot be removed because the offering is not editable or class sections already exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
           content:
             application/json:
               schema:
